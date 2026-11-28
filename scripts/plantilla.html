@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toma CTE Rosarito 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: caso de estudio; encabezado, KPIs, visor 3D + sección, perfil, estimador de limpieza por tramo */
+:root{--bg:#eef2f4;--panel:#fff;--fg:#14232b;--muted:#5b6c75;--line:#cfd8dd;--accent:#0b7285;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1418;--panel:#12212a;--fg:#e2ecef;--muted:#8aa0aa;--line:#24363f;--accent:#3bc9db;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1418;--panel:#12212a;--fg:#e2ecef;--muted:#8aa0aa;--line:#24363f;--accent:#3bc9db;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px}
+.wrap{max-width:1200px;margin:0 auto;display:grid;gap:16px}
+.eyebrow{font-family:var(--mono);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:1.6rem;margin:4px 0;text-wrap:balance}h2{font-size:1rem;margin:0 0 8px}
+.sub{color:var(--muted);margin:0;max-width:75ch;line-height:1.55}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.kpi b{display:block;font-family:var(--mono);font-size:1.25rem;font-variant-numeric:tabular-nums}
+.kpi span{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.row{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:16px}
+@media(max-width:800px){.row{grid-template-columns:1fr}}
+.viewer{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;height:min(64vh,560px)}
+#c{width:100%;height:100%;display:block;touch-action:none}
+.ctrl{position:absolute;left:10px;top:10px;right:10px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:.8rem;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.ctrl label{display:flex;gap:6px;align-items:center}
+button{font:inherit;font-size:.8rem;background:var(--accent);color:var(--panel);border:0;border-radius:5px;padding:6px 10px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.legend{position:absolute;right:10px;bottom:10px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:.72rem;font-family:var(--mono)}
+.bar{width:170px;height:10px;border-radius:2px;background:linear-gradient(90deg,#2f9e44,#f2c94c,#e8590c,#a51111);margin:4px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+.sec canvas{width:100%;aspect-ratio:1;display:block;max-width:100%}
+.secinfo{font-family:var(--mono);font-size:.8rem;line-height:1.6;font-variant-numeric:tabular-nums}
+input[type=range]{accent-color:var(--accent)}
+svg text{fill:var(--muted);font-family:var(--mono);font-size:11px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:.8rem;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--muted);font-weight:600}td:first-child,th:first-child{text-align:left}
+tfoot td{font-weight:600}
+.chip{display:inline-block;padding:1px 7px;border-radius:9px;font-size:.72rem;color:#fff}
+.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 16px;margin-bottom:12px}
+.inputs label{display:grid;gap:3px;font-size:.78rem;color:var(--muted)}
+.inputs input{font:inherit;font-family:var(--mono);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:6px 8px}
+.note{font-size:.8rem;color:var(--muted);line-height:1.55;max-width:95ch}
+.warn{font-size:.78rem;color:var(--muted);border-left:3px solid #f2c94c;padding-left:8px;margin:0 0 10px}
+</style>
+<div class="wrap">
+<header><div class="eyebrow">Caso de estudio · Inspección ROV con sonar · 2019</div>
+<h1>Toma de agua submarina, Central Termoeléctrica de Rosarito</h1>
+<p class="sub">Reconstrucción 3D del interior de una tubería de Ø3 m a partir de 77 perfiles de sonar tomados cada 20 ft (20 a 1,580 ft). Cada sección usa el contorno real extraído del reporte; el color indica el espesor estimado de sedimento contra el diámetro nominal. Abajo, la cuantificación de volumen y un estimador de costo de limpieza por tramo.</p></header>
+<div class="kpis" id="kpis"></div>
+<div class="row">
+<div class="viewer"><canvas id="c"></canvas>
+<div class="ctrl"><label>Escala long. <input id="sx" type="range" min="0.05" max="1" step="0.05" value="0.12"></label>
+<label><input id="shell" type="checkbox" checked> Tubo nominal</label>
+<label><input id="cut" type="checkbox"> Corte longitudinal</label>
+<button id="fly">▶ Recorrido interior</button></div>
+<div class="legend">Espesor de sedimento (in)<div class="bar"></div><div style="display:flex;justify-content:space-between"><span>0</span><span>8</span><span>16</span><span>24+</span></div></div></div>
+<div class="card sec"><h2>Sección transversal</h2><canvas id="sec" width="480" height="480"></canvas>
+<label style="display:flex;gap:8px;align-items:center;font-size:.8rem;margin:8px 0"><span>Estación</span><input id="pick" type="range" min="0" max="76" value="1" style="flex:1"></label>
+<div class="secinfo" id="secinfo"></div></div>
+</div>
+<div class="card"><h2>Perfil longitudinal: % de área obstruida</h2><div style="overflow-x:auto"><svg id="prof" viewBox="0 0 1000 230" style="width:100%;min-width:600px"></svg></div></div>
+<div class="card"><h2>Estimador de limpieza por tramo</h2>
+<p class="warn">Los valores de costo son supuestos de ejemplo para ilustrar el método; cámbialos por precios unitarios reales de la cotización.</p>
+<div class="inputs">
+<label for="pu">Precio unitario de dragado/extracción (MXN/m³)<input id="pu" type="number" value="4500"></label>
+<label for="rend">Rendimiento de extracción (m³/día)<input id="rend" type="number" value="12"></label>
+<label for="cdia">Costo diario de embarcación y buzos (MXN/día)<input id="cdia" type="number" value="180000"></label>
+<label for="mov">Movilización y desmovilización (MXN)<input id="mov" type="number" value="650000"></label>
+<label for="den">Densidad del sedimento (t/m³)<input id="den" type="number" step="0.1" value="1.6"></label>
+<label for="disp">Disposición final (MXN/t)<input id="disp" type="number" value="850"></label>
+</div>
+<div class="tbl"><table><thead><tr><th>Tramo</th><th>Prioridad</th><th>Longitud m</th><th>Obstr. prom.</th><th>Volumen m³</th><th>Masa t</th><th>Días</th><th>Costo MXN</th></tr></thead><tbody id="ctb"></tbody><tfoot id="cft"></tfoot></table></div></div>
+<p class="note">Método: se rasterizó cada gráfico del reporte, se segmentó el área libre y se escaló a pulgadas con el área reportada; el contorno se muestrea en 72 radios (cada 5°). El espesor es la diferencia entre el radio nominal (59.1 in) y el contorno medido, suponiendo el centro del gráfico como eje de la tubería. Volumen por estación = área obstruida × 20 ft. Los scans 13 y 71 no vienen en el reporte y se interpolan. Fuente: reporte de inspección PROROV, 2019.</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const S=__DATA__;
+const NOM_D=118.11,R0=NOM_D/2,NOM_A=Math.PI*R0*R0,N=72;
+const css=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+const stops=[[0,[47,158,68]],[8,[242,201,76]],[16,[232,89,12]],[24,[165,17,17]]];
+function tcol(t){t=Math.max(0,Math.min(24,t));for(let i=0;i<3;i++){const[a,c1]=stops[i],[b,c2]=stops[i+1];if(t<=b){const u=(t-a)/(b-a);return c1.map((v,j)=>(v+(c2[j]-v)*u)/255)}}return stops[3][1].map(v=>v/255)}
+const ocol=o=>tcol((o-13)/18*24);
+const rgb=c=>`rgb(${c.map(v=>Math.round(v*255))})`;
+S.forEach(p=>{p.th=p.r.map(r=>Math.max(0,R0-r));p.vol=(NOM_A-p.a)*0.00064516*6.096});
+// KPIs
+const avg=S.reduce((s,x)=>s+x.o,0)/S.length,mx=S.reduce((m,x)=>x.o>m.o?x:m),vt=S.reduce((s,x)=>s+x.vol,0),tmax=Math.max(...S.map(p=>Math.max(...p.th)));
+document.getElementById('kpis').innerHTML=[[avg.toFixed(1)+'%','Obstrucción promedio'],[mx.o+'% @ '+mx.ft+' ft','Sección más obstruida'],['≈'+vt.toFixed(0)+' m³','Volumen de sedimento'],[tmax.toFixed(0)+' in','Espesor máximo local'],['482 m','Tramo inspeccionado']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
+// 3D
+const cv=document.getElementById('c'),ren=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,.5,100000),ctl=new THREE.OrbitControls(cam,cv);ctl.enableDamping=true;
+scene.add(new THREE.AmbientLight(0xffffff,.5));const dl=new THREE.DirectionalLight(0xffffff,.7);dl.position.set(1,2,1.5);scene.add(dl);
+const hl=new THREE.PointLight(0xffffff,0,600);scene.add(hl);
+let lumen,shell,ring,SX=.12,L;
+const xOf=ft=>ft*12*SX-L/2;
+function build(){[lumen,shell,ring].forEach(m=>m&&scene.remove(m));L=1580*12*SX;
+ const cut=document.getElementById('cut').checked,pos=[],col=[],idx=[],J=cut?N/2:N;
+ S.forEach(p=>{const x=xOf(p.ft);for(let j=0;j<=J;j++){const k=j%N,a=-Math.PI+(k+.5)/N*2*Math.PI,r=p.r[k];pos.push(x,Math.sin(a)*r,Math.cos(a)*r);col.push(...tcol(p.th[k]))}});
+ for(let i=0;i<S.length-1;i++)for(let j=0;j<J;j++){const a=i*(J+1)+j,b=a+J+1;idx.push(a,b,a+1,b,b+1,a+1)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
+ lumen=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.7}));scene.add(lumen);
+ const sg=new THREE.CylinderGeometry(R0,R0,1560*12*SX,48,1,true,0,cut?Math.PI:Math.PI*2);sg.rotateZ(Math.PI/2);
+ shell=new THREE.Mesh(sg,new THREE.MeshBasicMaterial({color:0x7a8f99,wireframe:true,transparent:true,opacity:.15}));shell.position.x=xOf(800);shell.visible=document.getElementById('shell').checked;scene.add(shell);
+ ring=new THREE.Mesh(new THREE.TorusGeometry(R0*1.08,2,8,64),new THREE.MeshBasicMaterial({color:0x0b7285}));ring.rotation.y=Math.PI/2;scene.add(ring);place(cur)}
+function resize(){const w=cv.clientWidth,h=cv.clientHeight;ren.setSize(w,h,false);ren.setPixelRatio(Math.min(2,devicePixelRatio));cam.aspect=w/h;cam.updateProjectionMatrix()}
+let cur=1,fly=null;
+function place(i){ring.position.x=xOf(S[i].ft)}
+build();resize();cam.position.set(-L*.2,700,L*.55+500);ctl.update();addEventListener('resize',resize);
+let t0=0;
+(function loop(t){if(fly!==null){fly+=0.0009;if(fly>=1){stopFly()}else{const ft=20+fly*1560,x=xOf(ft);cam.position.set(x,0,0);cam.lookAt(x+50,0,0);hl.position.set(x+20,0,0);const i=Math.round((ft-20)/20.53);if(i!==cur&&i<S.length){cur=Math.min(76,i);document.getElementById('pick').value=cur;showSec(cur);place(cur)}}}else ctl.update();ren.render(scene,cam);requestAnimationFrame(loop)})();
+const fb=document.getElementById('fly');
+function stopFly(){fly=null;hl.intensity=0;fb.textContent='▶ Recorrido interior';cam.position.set(-L*.2,700,L*.55+500);ctl.target.set(0,0,0);ctl.update()}
+fb.onclick=()=>{if(fly!==null)return stopFly();fly=0;hl.intensity=1.2;fb.textContent='■ Detener'};
+document.getElementById('sx').oninput=e=>{SX=+e.target.value;build()};
+document.getElementById('shell').onchange=e=>shell.visible=e.target.checked;
+document.getElementById('cut').onchange=build;
+// section
+const sc=document.getElementById('sec'),sx=sc.getContext('2d');
+function showSec(i){const p=S[i],W=480,c=W/2,k=W/2/(R0*1.12);sx.clearRect(0,0,W,W);
+ sx.strokeStyle=css('--line');sx.lineWidth=1;for(let g=-50;g<=50;g+=10){sx.beginPath();sx.moveTo(c+g*k,0);sx.lineTo(c+g*k,W);sx.moveTo(0,c+g*k);sx.lineTo(W,c+g*k);sx.stroke()}
+ // sediment wedges
+ for(let j=0;j<N;j++){const a1=-Math.PI+j/N*2*Math.PI,a2=a1+2*Math.PI/N,r=p.r[j];sx.fillStyle=rgb(tcol(p.th[j]));sx.beginPath();sx.arc(c,c,R0*k,-a2,-a1);sx.arc(c,c,Math.min(r,R0)*k,-a1,-a2,true);sx.fill()}
+ sx.beginPath();for(let j=0;j<=N;j++){const k2=j%N,a=-Math.PI+(k2+.5)/N*2*Math.PI;const X=c+Math.cos(a)*p.r[k2]*k,Y=c-Math.sin(a)*p.r[k2]*k;j?sx.lineTo(X,Y):sx.moveTo(X,Y)}sx.closePath();sx.fillStyle=css('--accent')+'22';sx.fill();sx.strokeStyle=css('--accent');sx.lineWidth=2;sx.stroke();
+ sx.beginPath();sx.arc(c,c,R0*k,0,7);sx.strokeStyle=css('--fg');sx.setLineDash([6,4]);sx.lineWidth=1.5;sx.stroke();sx.setLineDash([]);
+ sx.fillStyle=css('--muted');sx.font='13px IBM Plex Mono, monospace';sx.fillText('Nominal Ø118 in',10,20);
+ const tm=Math.max(...p.th),jm=p.th.indexOf(tm),deg=Math.round((((jm+.5)*5-180)%360+360)%360);
+ document.getElementById('secinfo').innerHTML=`Scan ${p.s} · ${p.ft} ft (${(p.ft*.3048).toFixed(0)} m)<br>Área libre ${p.a.toLocaleString()} in² · obstruido <b>${p.o}%</b><br>Espesor máx. ${tm.toFixed(1)} in a ${deg}° (0° = derecha, 90° = arriba)<br>Volumen en estación ≈ ${p.vol.toFixed(2)} m³`;}
+document.getElementById('pick').oninput=e=>{cur=+e.target.value;showSec(cur);place(cur)};showSec(cur);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{showSec(cur);prof()});
+// profile
+function prof(){const svg=document.getElementById('prof'),X=f=>50+(f-20)/1560*930,Y=o=>195-(o-10)/25*175;let s='';
+ [10,15,20,25,30,35].forEach(o=>s+=`<line x1="50" x2="980" y1="${Y(o)}" y2="${Y(o)}" stroke="var(--line)"/><text x="44" y="${Y(o)+4}" text-anchor="end">${o}%</text>`);
+ Z.forEach(z=>s+=`<rect x="${X(z.a)}" y="15" width="${X(z.b)-X(z.a)}" height="180" fill="${z.c}" opacity=".08"/><text x="${(X(z.a)+X(z.b))/2}" y="12" text-anchor="middle">${z.n}</text>`);
+ [20,200,400,600,800,1000,1200,1400,1580].forEach(f=>s+=`<text x="${X(f)}" y="215" text-anchor="middle">${f} ft</text>`);
+ s+=`<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${S.map(p=>X(p.ft)+','+Y(p.o)).join(' ')}"/>`;
+ S.forEach((p,i)=>s+=`<circle data-i="${i}" cx="${X(p.ft)}" cy="${Y(p.o)}" r="4.5" fill="${rgb(ocol(p.o))}" style="cursor:pointer"><title>${p.ft} ft · ${p.o}%</title></circle>`);
+ svg.innerHTML=s;svg.onclick=e=>{const i=e.target.dataset.i;if(i!=null){cur=+i;document.getElementById('pick').value=cur;showSec(cur);place(cur)}}}
+// zones + cost
+const Z=[{n:'A',a:20,b:50},{n:'B',a:50,b:730},{n:'C',a:730,b:970},{n:'D',a:970,b:1230},{n:'E',a:1230,b:1590}];
+Z.forEach(z=>{z.st=S.filter(p=>p.ft>=z.a&&p.ft<z.b);z.o=z.st.reduce((s,p)=>s+p.o,0)/z.st.length;z.v=z.st.reduce((s,p)=>s+p.vol,0);z.len=z.st.length*6.096;z.c=rgb(ocol(z.o));z.p=z.o>=26?'Alta':z.o>=22?'Media':'Baja'});
+prof();
+const ids=['pu','rend','cdia','mov','den','disp'],fmt=n=>n.toLocaleString('es-MX',{maximumFractionDigits:0});
+function cost(){const[pu,rend,cdia,mov,den,disp]=ids.map(i=>+document.getElementById(i).value||0);let T={v:0,m:0,d:0,c:0};
+ document.getElementById('ctb').innerHTML=Z.map(z=>{const m=z.v*den,d=rend?z.v/rend:0,c=z.v*pu+d*cdia+m*disp;T.v+=z.v;T.m+=m;T.d+=d;T.c+=c;
+  return `<tr><td>${z.n} · ${z.a}–${z.b-10} ft</td><td><span class="chip" style="background:${z.c}">${z.p}</span></td><td>${z.len.toFixed(0)}</td><td>${z.o.toFixed(1)}%</td><td>${z.v.toFixed(1)}</td><td>${m.toFixed(1)}</td><td>${d.toFixed(1)}</td><td>${fmt(c)}</td></tr>`}).join('');
+ document.getElementById('cft').innerHTML=`<tr><td>Movilización</td><td colspan="6"></td><td>${fmt(mov)}</td></tr><tr><td>Total</td><td></td><td>482</td><td>${avg.toFixed(1)}%</td><td>${T.v.toFixed(1)}</td><td>${T.m.toFixed(1)}</td><td>${T.d.toFixed(1)}</td><td>${fmt(T.c+mov)}</td></tr>`}
+ids.forEach(i=>document.getElementById(i).oninput=cost);cost();
+</script>
